@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050e18">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ace Arena">
+<title>ACE ARENA — 3D Tennis</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css?v=9">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="scoreboard">
+    <div id="sbTitle">
+      <span id="sbMode">QUICK MATCH</span>
+      <span id="sbInfo">SET 1 · YOUR SERVE</span>
+    </div>
+    <table id="sbTable">
+      <thead>
+        <tr>
+          <th class="c-serve" aria-label="Serving"></th>
+          <th class="c-name">PLAYER</th>
+          <th class="c-set s1">S1</th>
+          <th class="c-set s2">S2</th>
+          <th class="c-set s3">S3</th>
+          <th class="c-game">GAME</th>
+          <th class="c-pts">POINT</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr id="rowUser">
+          <td class="c-serve"><span class="serve-dot" id="serveUser"></span></td>
+          <td class="c-name" id="userName">YOU</td>
+          <td class="c-set s1" id="userSet1">–</td>
+          <td class="c-set s2" id="userSet2">–</td>
+          <td class="c-set s3" id="userSet3">–</td>
+          <td class="c-game" id="userGame">0</td>
+          <td class="c-pts" id="userPts">0</td>
+        </tr>
+        <tr id="rowAi">
+          <td class="c-serve"><span class="serve-dot" id="serveAi"></span></td>
+          <td class="c-name" id="aiName">RIVAL</td>
+          <td class="c-set s1" id="aiSet1">–</td>
+          <td class="c-set s2" id="aiSet2">–</td>
+          <td class="c-set s3" id="aiSet3">–</td>
+          <td class="c-game" id="aiGame">0</td>
+          <td class="c-pts" id="aiPts">0</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div id="topRight">
+    <button id="btnMute" class="icon-btn" type="button" aria-label="Mute">♪</button>
+    <button id="btnPause" class="icon-btn" type="button" aria-label="Pause">❚❚</button>
+  </div>
+
+  <div id="quickStats">
+    <div class="qstat"><span>RALLY</span><b id="rallyCount">0</b></div>
+    <div class="qstat"><span>BEST</span><b id="bestRally">0</b></div>
+    <div class="qstat speed"><span>BALL SPEED</span><b id="shotSpeed">–</b></div>
+  </div>
+
+  <div id="message">
+    <div id="msgMain"></div>
+    <div id="msgSub"></div>
+  </div>
+
+  <div id="powerWrap"><div id="powerFill"></div><span id="powerLabel">POWER</span></div>
+
+  <div id="timingWrap">
+    <div id="timingBar">
+      <div id="timingZone"></div>
+      <div id="timingNeedle"></div>
+    </div>
+    <span>RELEASE WHEN GREEN</span>
+  </div>
+
+  <div id="aimHint">DRAG TO AIM · RELEASE TO SWING</div>
+  <div id="shotFeedback"></div>
+  <div id="hint">AUTO-CHASE ON · <b>WASD / ARROWS</b> TO STEER · AIM WITH MOUSE · HOLD &amp; RELEASE <b>LEFT CLICK</b> OR <b>SPACE</b> TO SWING</div>
+
+  <div id="stick"><div id="stickKnob"></div></div>
+  <div id="touchHint">AUTO-CHASE ON &nbsp;·&nbsp; LEFT: STEER &nbsp;·&nbsp; RIGHT: HOLD, DRAG &amp; RELEASE</div>
+</div>
+
+<div id="menu" class="overlay">
+  <div class="menu-bg"></div>
+  <div class="menu-wrap">
+    <div class="brand">
+      <div class="logo">ACE<span>ARENA</span><i class="ball-dot"></i></div>
+      <div class="tag">FAST 3D COURT TENNIS</div>
+      <div class="brand-line"></div>
+      <p class="brand-copy">
+        Read the bounce, move early, and release the swing at the perfect moment.
+        Drag over the opponent's court to place the ball; power comes from how long you hold.
+      </p>
+      <div class="brand-feats">
+        <span>LIVE SCORING</span><span>3 SURFACES</span><span>DAY / NIGHT</span>
+      </div>
+    </div>
+
+    <div class="menu-card">
+      <div class="section-label">CHOOSE YOUR PLAYER</div>
+      <div id="playerGrid" class="player-grid"></div>
+
+      <div class="menu-row">
+        <div class="menu-group wide">
+          <div class="section-label">MODE</div>
+          <div id="modeRow" class="seg">
+            <button type="button" data-mode="quick" class="on">QUICK</button>
+            <button type="button" data-mode="full">FULL MATCH</button>
+            <button type="button" data-mode="rally">RALLY</button>
+          </div>
+        </div>
+        <div class="menu-group">
+          <div class="section-label">DIFFICULTY</div>
+          <div id="diffRow" class="seg">
+            <button type="button" data-diff="easy">EASY</button>
+            <button type="button" data-diff="normal" class="on">NORMAL</button>
+            <button type="button" data-diff="hard">HARD</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="menu-row">
+        <div class="menu-group">
+          <div class="section-label">SURFACE</div>
+          <div id="surfaceRow" class="seg">
+            <button type="button" data-surface="hard" class="on">HARD</button>
+            <button type="button" data-surface="clay">CLAY</button>
+            <button type="button" data-surface="grass">GRASS</button>
+          </div>
+        </div>
+        <div class="menu-group">
+          <div class="section-label">TIME</div>
+          <div id="timeRow" class="seg">
+            <button type="button" data-time="day" class="on">DAY</button>
+            <button type="button" data-time="night">NIGHT</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mode-blurb" id="modeBlurb">ONE FAST SET · FIRST TO 4 GAMES · GOLDEN POINT</div>
+      <button id="btnStart" class="primary" type="button">PLAY MATCH</button>
+      <div class="menu-hint">
+        First serve must land in the highlighted box. Double fault loses the point.<br>
+        <b>Tip:</b> stand behind the bounce, hold to charge, release while the timing bar is green.
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="pause" class="overlay hidden">
+  <div class="card">
+    <div class="cardTitle">PAUSED</div>
+    <div class="cardLine" id="pauseLine">Take a breath. The rally is waiting.</div>
+    <button id="btnResume" class="primary" type="button">RESUME</button>
+    <button id="btnRestart" class="ghost" type="button">RESTART MATCH</button>
+    <button id="btnQuit" class="ghost" type="button">MAIN MENU</button>
+  </div>
+</div>
+
+<div id="result" class="overlay hidden">
+  <div class="card result-card">
+    <div class="cardTitle" id="resultTitle">MATCH OVER</div>
+    <div class="result-score" id="resultSets">0 – 0</div>
+    <div class="result-teams"><span id="resUser">YOU</span><span id="resAi">RIVAL</span></div>
+    <div class="stat-row"><span>Aces</span><b id="statAces">0 · 0</b></div>
+    <div class="stat-row"><span>Double faults</span><b id="statDoubles">0 · 0</b></div>
+    <div class="stat-row"><span>Winners</span><b id="statWinners">0 · 0</b></div>
+    <div class="stat-row"><span>Longest rally</span><b id="statRally">0 shots</b></div>
+    <div class="cardLine" id="resultLine"></div>
+    <button id="btnAgain" class="primary" type="button">REMATCH</button>
+    <button id="btnResultMenu" class="ghost" type="button">MAIN MENU</button>
+  </div>
+</div>
+
+<div id="rotate">
+  <div class="rot-card">
+    <div class="rot-phone" aria-hidden="true"></div>
+    <div class="rot-title">Rotate Your Phone</div>
+    <div class="rot-sub">Ace Arena is played in landscape</div>
+    <button id="rotGo" type="button">PLAY IN LANDSCAPE</button>
+  </div>
+</div>
+
+<div id="bootError" class="overlay hidden">
+  <div class="card">
+    <div class="cardTitle">START THE SERVER</div>
+    <div class="cardLine">
+      The game engine did not load, so the buttons will not work.<br><br>
+      Do not open <b>index.html</b> directly. In this folder, double-click
+      <b>serve.bat</b>, or run <b>python -m http.server 8123</b>, then open
+      <b>http://localhost:8123</b>.
+    </div>
+    <button id="btnBootRetry" class="primary" type="button">RETRY</button>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var show = function () {
+      var el = document.getElementById('bootError');
+      if (el) el.classList.remove('hidden');
+    };
+    if (location.protocol === 'file:') {
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', show);
+      } else {
+        show();
+      }
+    } else {
+      setTimeout(function () {
+        if (!window.__tennis) show();
+      }, 6000);
+    }
+    document.addEventListener('click', function (e) {
+      if (e.target && e.target.id === 'btnBootRetry') location.reload();
+    });
+  })();
+</script>
+
+<script type="module" src="./js/main.js?v=9"></script>
+</body>
+</html>
