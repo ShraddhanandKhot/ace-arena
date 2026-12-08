@@ -294,6 +294,36 @@ export class Ball {
     return { x: sim.pos.x, z: sim.pos.z, time: sim.time, vel: sim.vel };
   }
 
+  // Where (and when) the ball reaches a comfortable strike zone on the +Z
+  // half after its bounce.  The player's auto-pilot stands there and the hit
+  // assist uses the time to time the swing.
+  predictStrike(maxT = 4.5) {
+    if (!this.inPlay || this.dead) return null;
+    const p = this.pos.clone();
+    const v = this.vel.clone();
+    const dt = 0.012;
+    let t = 0;
+    let bounced = false;
+    while (t < maxT) {
+      const sp = v.length();
+      _a.set(-v.x * sp * PHYS.drag, -PHYS.gravity - v.y * sp * PHYS.drag, -v.z * sp * PHYS.drag);
+      v.addScaledVector(_a, dt);
+      p.addScaledVector(v, dt);
+      t += dt;
+      if (p.y <= PHYS.ballR && v.y < 0) {
+        p.y = PHYS.ballR;
+        v.y = -v.y * PHYS.bounceY;
+        v.x *= PHYS.bounceXZ;
+        v.z *= PHYS.bounceXZ;
+        bounced = true;
+      }
+      if (bounced && p.z > 0.35 && v.y < 0 && p.y > 0.6 && p.y < 1.7) {
+        return { x: p.x, z: p.z, y: p.y, time: t };
+      }
+    }
+    return null;
+  }
+
   update(dt, surfaceBounce = 1) {
     this.prev.copy(this.pos);
     if (!this.inPlay || this.dead) {

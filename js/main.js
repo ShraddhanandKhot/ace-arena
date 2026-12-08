@@ -74,6 +74,7 @@ const G = {
   bestRally: 0,
   pendingUserShot: null,
   userSwingCd: 0,
+  userHitTimer: 0,
   shake: 0,
   elapsed: 0,
   timeScale: 1,
@@ -627,21 +628,50 @@ function launchServe(who) {
   syncHud();
 }
 
-function startRallySwing(power) {
+// Buffer a rally swing.  The input only says "hit"; the athlete winds up at
+// the right moment by itself, so a single click/tap reliably connects.
+function queueUserSwing(power) {
   const p = G.players.user;
-  if (p.isSwinging || G.phase !== 'rally') return;
-  // Decide the side from where the ball will be at contact, not where it is
-  // now: a fast ball can cross the body during the 140 ms swing delay.
-  const ballX = ball.pos.x + ball.vel.x * PLAY.swingContact - p.pos.x;
-  const kind = ballX >= 0 ? 'forehand' : 'backhand';
-  if (!p.startSwing(kind, PLAY.swingTime)) return;
+  if (p.isSwinging || G.userSwingCd > 0) return;
   G.pendingUserShot = {
-    kind,
-    power,
+    power: Math.max(power, 0.55),
     aim: input.aimTarget(p.pos.x, new THREE.Vector3()),
+    assisted: true,
   };
-  G.userSwingCd = 0.24;
+  G.userHitTimer = 1.4;
   audio.ui();
+}
+
+// Start the wind-up once the incoming ball is about a swing's contact time
+// away (or already in reach), so the racket meets the ball automatically.
+function updateUserSwingQueue(dt) {
+  if (!G.pendingUserShot) return;
+  const p = G.players.user;
+  G.userHitTimer -= dt;
+  if (G.phase !== 'rally' || G.userHitTimer <= 0) {
+    G.pendingUserShot = null;
+    return;
+  }
+  if (p.isSwinging || G.userSwingCd > 0) return;
+  if (!ball.inPlay || ball.dead || ball.lastHitter === 'user') return;
+  if (ball.serve && ball.bounces === 0) return; // must let the serve bounce
+
+  const reach = PLAY.reach * (p.athlete.stats.reach || 1) * G.diff.userReach;
+  const idealZ = p.pos.z - PLAY.idealContactFwd;
+  const dNow = Math.hypot(ball.pos.x - p.pos.x, ball.pos.z - idealZ);
+  const strike = ball.predictStrike();
+  const strikeIn = strike ? strike.time : 0.2;
+  if (dNow > reach * 1.6 && strikeIn > 0.18) return;
+
+  // Still holding?  Take the live charge as the shot power and refresh the aim.
+  if (input.charging) {
+    G.pendingUserShot.power = Math.max(input.chargePower(), 0.55);
+    G.pendingUserShot.aim = input.aimTarget(p.pos.x, new THREE.Vector3());
+  }
+  const bx = ball.pos.x + ball.vel.x * PLAY.swingContact;
+  const kind = bx - p.pos.x >= 0 ? 'forehand' : 'backhand';
+  if (!p.startSwing(kind, PLAY.swingTime)) return;
+  G.userSwingCd = 0.28;
 }
 
 // ---------------------------------------------------------------------------
@@ -672,29 +702,41 @@ function resolveUserHit(event) {
   const p = G.players.user;
   if (ball.pos.z < 0.15) return;
   if (ball.serve && ball.bounces === 0) return; // must let the serve bounce
+  const assisted = !!(G.pendingUserShot && G.pendingUserShot.assisted);
   // Do not reach behind the body: late balls should be a miss, not a twist.
-  if (ball.pos.z > p.pos.z + 0.75) return;
+  if (ball.pos.z > p.pos.z + (assisted ? 1.0 : 0.75)) {
+    if (!assisted) G.pendingUserShot = null;
+    return;
+  }
   const reach = PLAY.reach * (p.athlete.stats.reach || 1) * G.diff.userReach;
   const quality = contactQuality(p, true);
-  if (quality.d > reach || ball.pos.y > 2.5 || ball.pos.y < 0.12) {
+  const reachMul = assisted ? 1.6 : 1;
+  if (quality.d > reach * reachMul || ball.pos.y > (assisted ? 2.75 : 2.5) || ball.pos.y < 0.1) {
+    // Assisted shots stay buffered: the timed wind-up gets another attempt.
+    if (assisted) return;
     if (quality.d < reach + 2.2) hud.feedback('MISS', 'bad');
     G.pendingUserShot = null;
     return;
   }
   const shot = G.pendingUserShot || { power: 0.6, aim: input.aimTarget(p.pos.x, new THREE.Vector3()) };
   const control = p.athlete.stats.control;
-  const power = shot.power;
-  const baseErr = (1 - quality.score) * 1.25 + (1 - control) * 0.55;
-  const err = baseErr * (G.selection.diff === 'easy' ? 0.62 : 1);
+  const power = assisted ? Math.max(shot.power, 0.62) : shot.power;
+  // Assistance floors the contact quality and tightens the error cone, so a
+  // click that connects produces a clean, playable return.
+  const score = assisted ? Math.max(quality.score, 0.88) : quality.score;
+  let err = ((1 - score) * 1.25 + (1 - control) * 0.55) * (G.selection.diff === 'easy' ? 0.62 : 1);
+  if (assisted) err *= 0.45;
   const target = shot.aim.clone();
   target.x += rand(-err, err);
   target.z += rand(-err, err);
-  if (quality.score < 0.6 && Math.random() < 0.3) {
+  if (!assisted && quality.score < 0.6 && Math.random() < 0.3) {
     target.z += Math.random() < 0.5 ? rand(1.2, 3.0) : rand(-2.4, -0.6);
   }
-  target.x = clamp(target.x, -COURT.halfDoubles, COURT.halfDoubles);
-  const speed = (17 + power * 18) * (0.9 + p.athlete.stats.power * 0.18) * (0.92 + quality.score * 0.16);
-  const spin = clamp(0.32 + quality.score * 0.35 + rand(-0.08, 0.12), 0.1, 0.95);
+  // Keep returns inside the singles court and over the net.
+  target.x = clamp(target.x, -COURT.halfSingles + 0.35, COURT.halfSingles - 0.35);
+  target.z = clamp(target.z, -COURT.halfL + 0.9, -1.35);
+  const speed = (17 + power * 18) * (0.9 + p.athlete.stats.power * 0.18) * (0.92 + score * 0.16);
+  const spin = clamp(0.32 + score * 0.35 + rand(-0.08, 0.12), 0.1, 0.95);
   ball.hitToward(target, { power, speed, spin, player: 'user' });
   G.pendingUserShot = null;
   G.rallyHits++;
@@ -702,7 +744,7 @@ function resolveUserHit(event) {
   G.stats.longest = Math.max(G.stats.longest, G.rallyHits);
   hud.setRally(G.rallyHits, G.bestRally);
   hud.setShotSpeed(ball.vel.length() * 3.6);
-  hud.feedback(quality.label, quality.cls);
+  hud.feedback(assisted && quality.score < 0.88 ? 'GREAT' : quality.label, quality.cls);
   audio.hit(power * (0.7 + quality.score * 0.4), false);
   G.shake = Math.max(G.shake, 0.04 + power * 0.09);
   ball.burst();
@@ -1145,11 +1187,13 @@ function update(dt) {
   input.update(simDt);
 
   if (G.phase === 'serve' || G.phase === 'rally') {
+    handlePresses();
     handleReleases();
     handleServeTimers(simDt);
   }
 
   updateMovement(simDt);
+  updateUserSwingQueue(simDt);
   updateAI(simDt);
 
   if (G.players) {
@@ -1198,16 +1242,22 @@ function handleServeTimers(dt) {
   }
 }
 
+// A press already asks for a hit — waiting for the release would let a held
+// button miss the ball.  The release (if it comes) just updates the power.
+function handlePresses() {
+  let press;
+  while ((press = input.takePress())) {
+    if (G.phase === 'rally') queueUserSwing(0.55);
+  }
+}
+
 function handleReleases() {
   let rel;
   while ((rel = input.takeRelease())) {
     if (G.phase === 'serve' && G.serve && G.serve.server === 'user' && !G.serve.activeSwing) {
       startUserServe(rel.power);
-    } else if (G.phase === 'rally' && !G.players.user.isSwinging && G.userSwingCd <= 0) {
-      startRallySwing(rel.power);
     }
   }
-  input.takePress();
 }
 
 // Auto-pilot target for the user's athlete.  The body runs by itself into the
@@ -1217,18 +1267,22 @@ const AUTO_HOME = { x: 0, z: 12.2 };
 function autoMoveTarget() {
   if (!ball.inPlay || ball.dead) return null;
   if (ball.lastHitter === 'ai') {
-    if (ball.bounces === 0) {
-      // still airborne: run to where it will first touch the ground and stand
-      // just behind it so the ball rises into the strike zone
-      const landing = ball.predictLanding();
-      if (landing && landing.z > 0.3) {
-        return {
-          x: clamp(landing.x, -PLAY.sideStopX, PLAY.sideStopX),
-          z: clamp(landing.z + 0.85, 1.1, PLAY.backStopZ - 0.4),
-        };
-      }
+    // Stand exactly where the ball will pass through the strike zone: the
+    // contact point sits idealContactFwd in front of the athlete.
+    const strike = ball.predictStrike();
+    if (strike) {
+      return {
+        x: clamp(strike.x, -PLAY.sideStopX, PLAY.sideStopX),
+        z: clamp(strike.z + PLAY.idealContactFwd, 1.1, PLAY.backStopZ - 0.35),
+      };
     }
-    // after the bounce, shadow the ball itself so it stays within reach
+    const landing = ball.predictLanding();
+    if (landing && landing.z > 0.3) {
+      return {
+        x: clamp(landing.x, -PLAY.sideStopX, PLAY.sideStopX),
+        z: clamp(landing.z + 0.9, 1.1, PLAY.backStopZ - 0.4),
+      };
+    }
     return {
       x: clamp(ball.pos.x + ball.vel.x * 0.12, -PLAY.sideStopX, PLAY.sideStopX),
       z: clamp(ball.pos.z + ball.vel.z * 0.12, 1.1, PLAY.backStopZ - 0.3),
@@ -1251,7 +1305,7 @@ function updateMovement(dt) {
     G.phase === 'rally' ||
     (G.phase === 'serve' && G.serve && G.serve.server === 'ai');
 
-  let mx = 0, mz = 0;
+  let mx = 0, mz = 0, autoDriving = false;
   if (userCanMove) {
     const manual = Math.hypot(input.move.x, input.move.z);
     if (manual > 0.15) {
@@ -1264,16 +1318,20 @@ function updateMovement(dt) {
         const dx = target.x - user.pos.x;
         const dz = target.z - user.pos.z;
         const d = Math.hypot(dx, dz);
-        if (d > 0.3) {
-          const drive = Math.min(1, d / 1.0 + 0.15);
+        if (d > 0.22) {
+          const drive = Math.min(1, d / 0.85 + 0.2);
           mx = (dx / d) * drive;
           mz = (dz / d) * drive;
+          autoDriving = true;
         }
       }
     }
     const l = Math.hypot(mx, mz);
     if (l > 1) { mx /= l; mz /= l; }
-    const scale = (user.athlete.stats.speed || 1) * (user.isSwinging ? 0.55 : 1);
+    // The auto-pilot moves at a brisk tennis-run pace so no ball gets past it.
+    const scale = (user.athlete.stats.speed || 1)
+      * (user.isSwinging ? 0.7 : 1)
+      * (autoDriving ? 1.55 : 1);
     user.move(dt, mx, mz, scale);
   } else {
     user.move(dt, 0, 0, 1);
@@ -1350,7 +1408,7 @@ function updateAimAndMeters(dt) {
   // power meter
   if (input.charging && (G.phase === 'rally' || (serving && G.serve?.server === 'user'))) {
     hud.setPower(input.chargePower(), true);
-    hud.setAimHint(true, serving ? 'RELEASE TO SERVE · AIM INSIDE THE BOX' : 'DRAG TO AIM · RELEASE TO SWING');
+    hud.setAimHint(true, serving ? 'RELEASE TO SERVE · AIM INSIDE THE BOX' : 'DRAG TO AIM · HOLD FOR MORE POWER');
     updateTrajectory(target);
   } else if (serving && G.serve?.server === 'user' && !G.serve.activeSwing) {
     hud.setPower(0, false);
@@ -1366,22 +1424,8 @@ function updateAimAndMeters(dt) {
     trajLine.visible = false; trajPoints.visible = false;
   }
 
-  // timing meter: where the ball will be at racket contact if you release now.
-  // The needle is green exactly when a release now would connect, so the
-  // player reads the bar rather than trying to solve the swing delay.
-  let showTiming = false;
-  let needle = 0;
-  if (ball.inPlay && !ball.dead && ball.lastHitter === 'ai' && G.phase === 'rally') {
-    const idealZ = user.pos.z - PLAY.idealContactFwd;
-    const cx = ball.pos.x + ball.vel.x * PLAY.swingContact;
-    const cz = ball.pos.z + ball.vel.z * PLAY.swingContact;
-    const reach = PLAY.reach * (user.athlete.stats.reach || 1) * G.diff.userReach;
-    const dContact = Math.hypot(cx - user.pos.x, cz - idealZ);
-    const horizon = reach + 8;
-    needle = clamp(1 - dContact / horizon, 0, 1);
-    showTiming = dContact < horizon;
-  }
-  hud.setTiming(showTiming, needle);
+  // The swing is auto-timed now, so the old release-timing meter is retired.
+  hud.setTiming(false);
 
   // incoming-bounce marker
   landingTimer -= dt;

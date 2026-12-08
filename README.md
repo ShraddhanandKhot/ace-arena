@@ -34,9 +34,9 @@ Choose one of four original athletes (each with power, speed and control ratings
 
 | Action | Input |
 | --- | --- |
-| Move | Auto — the athlete runs to the incoming ball; `W A S D` / arrows take over while held |
+| Move | Auto — the athlete sprints to the ball's strike point; `W A S D` / arrows take over while held |
 | Aim | Move the mouse over the opponent's court |
-| Charge / swing | Hold and release **left mouse button**, or hold and release **Space** |
+| Hit | **Click** or press **Space** — the swing times itself to the ball; hold longer for more power |
 | Serve | Aim inside the highlighted service box, hold, release |
 | Pause | `Esc` or `P` |
 | Mute | Speaker button, top right |
@@ -45,9 +45,10 @@ Choose one of four original athletes (each with power, speed and control ratings
 
 | Action | Input |
 | --- | --- |
-| Move | Auto — the athlete runs to the incoming ball; the left-thumb joystick overrides while dragged |
-| Aim | Drag on the court while charging (auto cross-court aim if you don't drag) |
-| Swing / serve | Hold on the right side of the screen, drag to aim, release |
+| Move | Auto — the athlete sprints to the ball's strike point; the left-thumb joystick overrides while dragged |
+| Aim | Drag on the court while pressing (auto cross-court aim if you don't drag) |
+| Hit | Tap on the right side — the swing times itself; hold longer for more power |
+| Serve | Hold on the right side, drag to aim, release |
 | Pause | Pause button |
 
 Landscape is required; a rotate gate appears on portrait phones. Tapping **PLAY MATCH** asks the browser for fullscreen plus landscape lock automatically (where supported), and a rotate gate covers unsupported portrait play. The match pauses itself when the app is backgrounded, the screen is kept awake during play, the HUD respects notches/safe areas, and phones render with a capped pixel ratio and lighter shadows to hold frame rate. Add the page to your home screen for a chrome-free full-screen session.
