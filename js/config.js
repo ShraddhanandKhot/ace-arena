@@ -31,6 +31,11 @@ export const ARENA = {
   standBase: 1.15,        // height of the front tier
 };
 
+// Global game speed.  Every ball flight, swing, run and timer is multiplied by
+// this, so lowering it slows the whole match down without changing how the
+// timings relate to one another.
+export const TIME_SCALE = 0.8;
+
 export const PHYS = {
   gravity: 11.4,          // slightly heavier than real life: faster, punchier arcs
   drag: 0.0054,           // quadratic air drag coefficient
@@ -48,8 +53,10 @@ export const PLAY = {
   decel: 26,
   reach: 2.05,            // centre-to-ball reach at contact
   netStopZ: 0.9,          // players cannot cross this line
-  backStopZ: 16.6,
-  sideStopX: 9.0,
+  // Both athletes are kept inside the playing court: no running behind the
+  // baseline or outside the sidelines to chase a shot.
+  backStopZ: COURT.halfL,
+  sideStopX: COURT.halfSingles,
   swingTime: 0.56,
   swingContact: 0.14,     // seconds from swing start to racket contact
   swingCooldown: 0.34,

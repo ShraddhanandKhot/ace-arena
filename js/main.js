@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 import * as THREE from '../vendor/three.module.js';
 import {
-  COURT, PLAY, DIFF, MODES, ATHLETES, SURFACES,
+  COURT, PLAY, DIFF, MODES, ATHLETES, SURFACES, TIME_SCALE,
   clamp, lerp, rand, pick, pointLabel, isGamePoint, serveSideFor,
 } from './config.js';
 import { createWorld, setTheme, updateWorld } from './world.js';
@@ -704,7 +704,10 @@ function resolveUserHit(event) {
   if (ball.serve && ball.bounces === 0) return; // must let the serve bounce
   const assisted = !!(G.pendingUserShot && G.pendingUserShot.assisted);
   // Do not reach behind the body: late balls should be a miss, not a twist.
-  if (ball.pos.z > p.pos.z + (assisted ? 1.0 : 0.75)) {
+  // The athlete stays inside the last line, so the assisted buffered swing is
+  // allowed a little more room behind the contact point to keep deep balls
+  // in play.
+  if (ball.pos.z > p.pos.z + (assisted ? 1.5 : 0.75)) {
     if (!assisted) G.pendingUserShot = null;
     return;
   }
@@ -1178,7 +1181,7 @@ function update(dt) {
     return;
   }
 
-  const simDt = Math.min(dt, 0.05) * G.timeScale;
+  const simDt = Math.min(dt, 0.05) * G.timeScale * TIME_SCALE;
 
   if (G.phase === 'wait' || G.phase === 'intro') {
     stepTimers(simDt);
@@ -1263,7 +1266,7 @@ function handleReleases() {
 // Auto-pilot target for the user's athlete.  The body runs by itself into the
 // path of the incoming ball and recovers to the middle between shots; swinging
 // stays fully manual (hold / drag / release), exactly as before.
-const AUTO_HOME = { x: 0, z: 12.2 };
+const AUTO_HOME = { x: 0, z: PLAY.backStopZ - 0.7 };
 function autoMoveTarget() {
   if (!ball.inPlay || ball.dead) return null;
   if (ball.lastHitter === 'ai') {

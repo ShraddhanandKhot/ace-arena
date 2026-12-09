@@ -69,7 +69,7 @@ Landscape is required; a rotate gate appears on portrait phones. Tapping **PLAY 
 
 - **Singles tennis** on a full 23.77 × 8.23 m court inside a doubles surround, with a correctly sagging net, singles sticks, service boxes and line-accurate bounce calls.
 - **Real scoring engine**: points, deuce/advantage or golden point, games, sets, tiebreak rotation and best-of-three matches, plus an endless rally mode.
-- **Two rigged athletes on court**, built from the shared 74-bone skinned character: per-player skin tone, hairstyle, hair colour, body scale, shirt/shorts/socks/shoe colours, a runtime racket in the hitting hand and a two-bone IK swing.
+- **Two rigged athletes on court**, built from the shared 74-bone skinned character: per-player skin tone, hairstyle, hair colour, body scale, shirt/shorts/socks/shoe colours, a runtime racket in the hitting hand and a two-bone IK swing. Both athletes are kept inside the baseline and the singles sidelines while the point is live.
 - **Forehand, backhand and serve animations** authored procedurally in code, layered over the authored Idle/Run clips. The racket follows the hand; the torso coils into the shot; the ball leaves at the racket-contact frame.
 - **A real tennis AI**: predicts the first bounce, runs a court-coverage pattern, chooses open-court targets, changes the angle, serves with a difficulty-scaled fault rate, and can be beaten by moving it wide.
 - **Three difficulty levels** tune AI speed, reaction, reach, aim error, serve speed and double-fault rate, and give the user a gentle auto-position assist on Easy and Normal.
@@ -108,6 +108,8 @@ serve.bat               One-click local server on Windows
 | Want | Change |
 | --- | --- |
 | Faster/slower players | `PLAY.playerSpeed` in `js/config.js` |
+| Whole game speed (ball, swings, running, timers together) | `TIME_SCALE` in `js/config.js` (currently `0.8` = 20% slower) |
+| Where athletes may stand | `PLAY.backStopZ` / `PLAY.sideStopX` in `js/config.js` (both default to the court's own last line and sideline) |
 | More/less forgiving swing | `PLAY.reach`, `PLAY.swingContact`, and the green zone in `css/style.css` (`#timingZone`) |
 | Faster/slower ball | `PLAY` shot formula in `resolveUserHit()` / the `speed` values in `js/main.js` |
 | Bouncier surface | `SURFACES.*.bounce` in `js/config.js` |

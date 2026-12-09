@@ -142,23 +142,25 @@ export class AIBrain {
     let side = userX > 0.3 ? -1 : 1;
     if (Math.random() < 0.18) side *= -1; // change it up
     let tx = side * rand(2.0, 3.55);
-    let tz = rand(7.2, 10.7);
+    // Keep the depth modest: the returner now plays from inside the last line,
+    // so shots must land where they can be reached from on the court.
+    let tz = rand(6.6, 8.9);
     // short angle on a short ball
     if (ball.pos.z > -4.5 && Math.random() < 0.45 * this.aggression) {
       tx = side * rand(2.8, 4.0);
       tz = rand(3.4, 6.2);
     }
-    // unforced misses
+    // unforced misses: wide or short, never long past the baseline
     if (Math.random() < clamp(0.14 - quality * 0.11, 0.015, 0.14)) {
-      if (Math.random() < 0.5) tx = side * rand(4.4, 5.4);
-      else tz = Math.random() < 0.5 ? rand(0.8, 1.8) : rand(11.4, 12.6);
+      if (Math.random() < 0.6) tx = side * rand(4.4, 5.4);
+      else tz = rand(0.9, 1.9);
     }
     tx += rand(-err, err);
     tz += rand(-err * 0.8, err * 0.8);
     return new THREE.Vector3(
       clamp(tx, -COURT.halfSingles - 0.8, COURT.halfSingles + 0.8),
       0,
-      clamp(tz, 0.7, 13.2)
+      clamp(tz, 0.7, COURT.halfL - 0.6)
     );
   }
 
